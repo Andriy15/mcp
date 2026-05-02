@@ -1,4 +1,4 @@
-import { Task, Todo, Project, APIResponse } from '../types'
+import { Task, APIResponse } from '../types'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 
@@ -79,80 +79,16 @@ export class TasksAPI {
   async deleteTask(id: string): Promise<void> {
     await this.client.delete(`/tasks/${id}`)
   }
-
-  async getTasksByProject(projectId: string): Promise<Task[]> {
-    return this.client.get<Task[]>(`/tasks?projectId=${projectId}`)
-  }
-}
-
-// Todos API
-export class TodosAPI {
-  private client: APIClient
-
-  constructor(client?: APIClient) {
-    this.client = client || new APIClient()
-  }
-
-  async getAllTodos(): Promise<Todo[]> {
-    return this.client.get<Todo[]>('/todos')
-  }
-
-  async getTodo(id: number): Promise<Todo> {
-    return this.client.get<Todo>(`/todos/${id}`)
-  }
-
-  async createTodo(todo: Omit<Todo, 'id'>): Promise<Todo> {
-    return this.client.post<Todo>('/todos', todo)
-  }
-
-  async updateTodo(id: number, todo: Partial<Todo>): Promise<Todo> {
-    return this.client.put<Todo>(`/todos/${id}`, todo)
-  }
-
-  async deleteTodo(id: number): Promise<void> {
-    await this.client.delete(`/todos/${id}`)
-  }
-}
-
-// Projects API
-export class ProjectsAPI {
-  private client: APIClient
-
-  constructor(client?: APIClient) {
-    this.client = client || new APIClient()
-  }
-
-  async getAllProjects(): Promise<Project[]> {
-    return this.client.get<Project[]>('/projects')
-  }
-
-  async getProject(id: string): Promise<Project> {
-    return this.client.get<Project>(`/projects/${id}`)
-  }
-
-  async createProject(project: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>): Promise<Project> {
-    return this.client.post<Project>('/projects', project)
-  }
-
-  async updateProject(id: string, project: Partial<Project>): Promise<Project> {
-    return this.client.put<Project>(`/projects/${id}`, project)
-  }
-
-  async deleteProject(id: string): Promise<void> {
-    await this.client.delete(`/projects/${id}`)
-  }
 }
 
 // AI Assistant API
 export interface AIRequestPayload {
   message: string
   taskContext?: Partial<Task>
-  projectContext?: Partial<Project>
 }
 
 export interface AIResponse {
   message: string
-  toolUsed?: string
   suggestion?: string
   data?: unknown
 }
@@ -171,15 +107,9 @@ export class AIAssistantAPI {
   async generateTaskSuggestion(context: Partial<Task>): Promise<{ suggestion: string }> {
     return this.client.post('/ai/suggest-task', { context })
   }
-
-  async analyzeProject(projectId: string): Promise<{ analysis: string }> {
-    return this.client.get(`/ai/analyze-project/${projectId}`)
-  }
 }
 
 // Export singleton instances
 export const apiClient = new APIClient()
 export const tasksAPI = new TasksAPI(apiClient)
-export const todosAPI = new TodosAPI(apiClient)
-export const projectsAPI = new ProjectsAPI(apiClient)
 export const aiAssistantAPI = new AIAssistantAPI(apiClient)

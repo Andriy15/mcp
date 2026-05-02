@@ -200,11 +200,6 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ onAskAI, context }) =>
                   >
                     {msg.role === 'user' ? 'You' : 'AI Assistant'}
                   </Typography>
-                  {msg.toolUsed && (
-                    <Typography variant="caption" sx={{ color: 'info.main' }}>
-                      Tool: {msg.toolUsed}
-                    </Typography>
-                  )}
                 </Box>
                 <Typography variant="body2">{msg.content}</Typography>
                 <Typography variant="caption" sx={{ color: 'text.disabled', mt: 0.5, display: 'block' }}>

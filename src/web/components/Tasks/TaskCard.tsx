@@ -118,22 +118,6 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             color={getStatusColor(task.status)}
             variant="filled"
           />
-          {task.tags && task.tags.length > 0 && (
-            <Box sx={{ display: 'flex', gap: 0.5 }}>
-              {task.tags.slice(0, 2).map((tag) => (
-                <Chip
-                  key={tag}
-                  label={tag}
-                  size="small"
-                  variant="outlined"
-                  sx={{ backgroundColor: '#f0f0f0' }}
-                />
-              ))}
-              {task.tags.length > 2 && (
-                <Chip label={`+${task.tags.length - 2}`} size="small" />
-              )}
-            </Box>
-          )}
         </Box>
 
         {task.dueDate && (

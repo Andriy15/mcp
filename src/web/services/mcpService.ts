@@ -3,7 +3,7 @@
  * Integrates with Groq AI for intelligent task and request processing
  */
 
-import { AIMessage, Task, Todo } from '../types'
+import { AIMessage, Task } from '../types'
 
 interface MCPServiceOptions {
   baseURL?: string
@@ -70,82 +70,6 @@ class MCPService {
   }
 
   /**
-   * Create a todo via MCP tool
-   */
-  async createTodo(task: string, details: string): Promise<Todo> {
-    try {
-      const response = await fetch(`${this.baseURL}/api/tools/create-todo`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ task, details }),
-      })
-
-      if (!response.ok) {
-        throw new Error(`Failed to create todo`)
-      }
-
-      const data = await response.json()
-      return data
-    } catch (error) {
-      console.error('Error creating todo:', error)
-      throw error
-    }
-  }
-
-  /**
-   * Get all todos from MCP resource
-   */
-  async getAllTodos(): Promise<Todo[]> {
-    try {
-      const data = await this.getResource('todos://all')
-      return data.todos || []
-    } catch (error) {
-      console.error('Error fetching todos:', error)
-      return []
-    }
-  }
-
-  /**
-   * Get todo details from MCP resource
-   */
-  async getTodoDetails(todoId: number): Promise<Todo | null> {
-    try {
-      const data = await this.getResource(`todos://${todoId}/info`)
-      return data.todo || null
-    } catch (error) {
-      console.error(`Error fetching todo ${todoId}:`, error)
-      return null
-    }
-  }
-
-  /**
-   * Generate a todo using MCP prompt with Groq AI
-   */
-  async generateTodoWithAI(taskDescription: string): Promise<string> {
-    try {
-      const response = await fetch(`${this.baseURL}/api/ai/generate-todo`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ task: taskDescription }),
-      })
-
-      if (!response.ok) {
-        throw new Error(`Failed to generate todo with AI`)
-      }
-
-      const data = await response.json()
-      return data.suggestion || ''
-    } catch (error) {
-      console.error('Error generating todo with AI:', error)
-      throw error
-    }
-  }
-
-  /**
    * Process a client request with AI assistant
    */
   async processClientRequest(request: string, context?: {
@@ -172,7 +96,6 @@ class MCPService {
         content: data.response,
         role: 'assistant',
         timestamp: new Date(),
-        toolUsed: data.toolUsed,
       }
     } catch (error) {
       console.error('Error processing request with AI:', error)
@@ -201,37 +124,11 @@ class MCPService {
       return {
         title: data.title || 'New Task',
         description: data.description || suggestion,
-        priority: data.priority || 'medium',
-        tags: data.tags || [],
+        priority: data.priority || 'MEDIUM',
       }
     } catch (error) {
       console.error('Error creating task from AI suggestion:', error)
       throw error
-    }
-  }
-
-  /**
-   * Get AI recommendations for client management
-   */
-  async getClientRecommendations(clientId: string): Promise<string[]> {
-    try {
-      const response = await fetch(`${this.baseURL}/api/ai/client-recommendations`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ clientId }),
-      })
-
-      if (!response.ok) {
-        throw new Error(`Failed to get client recommendations`)
-      }
-
-      const data = await response.json()
-      return data.recommendations || []
-    } catch (error) {
-      console.error('Error getting client recommendations:', error)
-      return []
     }
   }
 

@@ -34,7 +34,6 @@ export const TaskForm: React.FC<TaskFormProps> = ({
     description: '',
     status: TaskStatus.PENDING,
     priority: Priority.MEDIUM,
-    tags: [],
   })
 
   React.useEffect(() => {
@@ -47,7 +46,6 @@ export const TaskForm: React.FC<TaskFormProps> = ({
         description: '',
         status: TaskStatus.PENDING,
         priority: Priority.MEDIUM,
-        tags: [],
       })
     }
   }, [task, open])
@@ -58,22 +56,6 @@ export const TaskForm: React.FC<TaskFormProps> = ({
     setFormData((prev) => ({
       ...prev,
       [field]: event.target.value,
-    }))
-  }
-
-  const handleAddTag = (tag: string) => {
-    if (tag && !formData.tags?.includes(tag)) {
-      setFormData((prev) => ({
-        ...prev,
-        tags: [...(prev.tags || []), tag],
-      }))
-    }
-  }
-
-  const handleRemoveTag = (tag: string) => {
-    setFormData((prev) => ({
-      ...prev,
-      tags: prev.tags?.filter((t) => t !== tag) || [],
     }))
   }
 
@@ -152,34 +134,6 @@ export const TaskForm: React.FC<TaskFormProps> = ({
             }
             InputLabelProps={{ shrink: true }}
           />
-
-          <Box>
-            <TextField
-              fullWidth
-              label="Add Tag"
-              placeholder="Type and press Enter"
-              onKeyPress={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  const input = e.target as HTMLInputElement
-                  handleAddTag(input.value)
-                  input.value = ''
-                }
-              }}
-              size="small"
-            />
-            <Box sx={{ display: 'flex', gap: 1, mt: 1, flexWrap: 'wrap' }}>
-              {formData.tags?.map((tag) => (
-                <Chip
-                  key={tag}
-                  label={tag}
-                  onDelete={() => handleRemoveTag(tag)}
-                  color="primary"
-                  variant="outlined"
-                />
-              ))}
-            </Box>
-          </Box>
         </Stack>
       </DialogContent>
       <DialogActions>

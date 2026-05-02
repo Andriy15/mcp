@@ -43,21 +43,6 @@ export const processClientRequest = createAsyncThunk(
 )
 
 /**
- * Async thunk for generating todo with AI
- */
-export const generateTodoWithAI = createAsyncThunk(
-  'aiAssistant/generateTodo',
-  async (taskDescription: string, { rejectWithValue }) => {
-    try {
-      const suggestion = await mcpService.generateTodoWithAI(taskDescription)
-      return suggestion
-    } catch (error) {
-      return rejectWithValue(error instanceof Error ? error.message : 'Failed to generate todo')
-    }
-  }
-)
-
-/**
  * Async thunk for checking MCP service connection
  */
 export const checkMCPConnection = createAsyncThunk(
@@ -110,31 +95,8 @@ const aiAssistantSlice = createSlice({
       .addCase(processClientRequest.fulfilled, (state, action) => {
         state.isLoading = false
         state.messages.push(action.payload)
-        state.lastToolUsed = action.payload.toolUsed
       })
       .addCase(processClientRequest.rejected, (state, action) => {
-        state.isLoading = false
-        state.error = action.payload as string
-      })
-
-    // Generate todo with AI
-    builder
-      .addCase(generateTodoWithAI.pending, (state) => {
-        state.isLoading = true
-        state.error = null
-      })
-      .addCase(generateTodoWithAI.fulfilled, (state, action) => {
-        state.isLoading = false
-        // Add AI suggestion as a message
-        state.messages.push({
-          id: `ai-${Date.now()}`,
-          role: 'assistant',
-          content: action.payload,
-          timestamp: new Date(),
-          toolUsed: 'generate-todo',
-        })
-      })
-      .addCase(generateTodoWithAI.rejected, (state, action) => {
         state.isLoading = false
         state.error = action.payload as string
       })
