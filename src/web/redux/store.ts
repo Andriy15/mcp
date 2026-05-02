@@ -1,18 +1,12 @@
 import { configureStore } from '@reduxjs/toolkit'
 import {
   tasksReducer,
-  todosReducer,
-  projectsReducer,
-  uiReducer,
   aiReducer,
 } from './slices'
 
 export const store = configureStore({
   reducer: {
     tasks: tasksReducer,
-    todos: todosReducer,
-    projects: projectsReducer,
-    ui: uiReducer,
     ai: aiReducer,
   },
   middleware: (getDefaultMiddleware) =>
@@ -21,7 +15,6 @@ export const store = configureStore({
         ignoredActions: [
           'ai/addMessage',
           'ai/processClientRequest/fulfilled',
-          'ai/generateTodo/fulfilled',
         ],
         ignoredPaths: [
           'ai.messages',
