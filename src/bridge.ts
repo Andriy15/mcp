@@ -1,19 +1,20 @@
 /**
  * MCP HTTP Bridge Server
  * 
- * This server acts as an HTTP adapter between the React frontend and the MCP server.
+ * This server acts as an HTTP adapter between the React frontend and the Real Estate Agency MCP server.
  * It converts HTTP requests to MCP protocol and vice versa.
+ * Handles client request management, property matching, and AI-powered suggestions.
  * 
  * Run this alongside the MCP server to enable frontend integration.
  */
 
-import express from 'express'
+import express, { Express } from 'express'
 import cors from 'cors'
 import { Client } from '@modelcontextprotocol/sdk/client'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { Groq } from 'groq-sdk'
 
-const app = express()
+const app: Express = express()
 app.use(express.json())
 app.use(cors())
 
@@ -131,65 +132,113 @@ app.post('/api/resources', async (req, res) => {
 })
 
 /**
- * Create TODO via MCP tool
+ * Create Client Request via MCP tool
  */
-app.post('/api/tools/create-todo', async (req, res) => {
+app.post('/api/requests', async (req, res) => {
   if (!mcp || !isConnected) {
     return res.status(503).json({ error: 'MCP Service unavailable' })
   }
 
-  const { task, details } = req.body
+  const { clientName, clientPhone, clientEmail, requestType, propertyType, description, priority } = req.body
 
   try {
     const result = await mcp.callTool({
-      name: 'create-todo',
-      arguments: { task, details },
+      name: 'create-client-request',
+      arguments: { clientName, clientPhone, clientEmail, requestType, propertyType, description, priority },
     })
 
     res.json({ success: true, result })
   } catch (error) {
-    console.error('Error creating todo:', error)
-    res.status(500).json({ error: 'Failed to create todo' })
+    console.error('Error creating client request:', error)
+    res.status(500).json({ error: 'Failed to create client request' })
   }
 })
 
 /**
- * Generate TODO with AI using MCP prompt
+ * Match properties to client request
  */
-app.post('/api/ai/generate-todo', async (req, res) => {
-  const { task } = req.body
+app.post('/api/requests/:requestId/match-properties', async (req, res) => {
+  if (!mcp || !isConnected) {
+    return res.status(503).json({ error: 'MCP Service unavailable' })
+  }
+
+  const { requestId } = req.params
+  const { propertyType, maxPrice, city } = req.body
+
+  try {
+    const result = await mcp.callTool({
+      name: 'match-properties',
+      arguments: { requestId, propertyType, maxPrice, city },
+    })
+
+    res.json({ success: true, result })
+  } catch (error) {
+    console.error('Error matching properties:', error)
+    res.status(500).json({ error: 'Failed to match properties' })
+  }
+})
+
+/**
+ * Update request status
+ */
+app.put('/api/requests/:requestId/status', async (req, res) => {
+  if (!mcp || !isConnected) {
+    return res.status(503).json({ error: 'MCP Service unavailable' })
+  }
+
+  const { requestId } = req.params
+  const { status, notes } = req.body
+
+  try {
+    const result = await mcp.callTool({
+      name: 'update-request-status',
+      arguments: { requestId, status, notes },
+    })
+
+    res.json({ success: true, result })
+  } catch (error) {
+    console.error('Error updating request status:', error)
+    res.status(500).json({ error: 'Failed to update request status' })
+  }
+})
+
+/**
+ * Analyze client request with AI using MCP prompt
+ */
+app.post('/api/ai/analyze-request', async (req, res) => {
+  const { requestSummary } = req.body
 
   try {
     if (mcp && isConnected) {
       const { prompts } = await mcp.listPrompts()
-      const generateTodoPrompt = prompts.find((p) => p.name === 'generate-todo')
+      const analyzePrompt = prompts.find((p) => p.name === 'analyze-client-request')
 
-      if (generateTodoPrompt) {
+      if (analyzePrompt) {
         const promptMessages = await mcp.getPrompt({
-          name: 'generate-todo',
-          arguments: { task },
+          name: 'analyze-client-request',
+          arguments: { requestSummary },
         })
 
         // Use Groq to process the prompt
         const completion = await groq.chat.completions.create({
-          model: 'mixtral-8x7b-32768',
+          model: 'llama-3.3-70b-versatile',
           messages: promptMessages.messages as any,
-          max_tokens: 500,
+          max_tokens: 1024,
         })
 
-        const suggestion = completion.choices[0]?.message?.content || 'Unable to generate suggestion'
+        const analysis = completion.choices[0]?.message?.content || 'Unable to analyze request'
 
-        res.json({ success: true, suggestion })
+        res.json({ success: true, analysis })
         return
       }
     }
 
-    // Fallback: simple generation without MCP
-    const fallbackSuggestion = `Task: ${task}\nDetails: This task needs to be analyzed and broken down into actionable steps.`
-    res.json({ success: true, suggestion: fallbackSuggestion })
+    // Fallback: simple analysis without MCP
+    const fallbackAnalysis = `Request Summary: ${requestSummary}\n\nRecommendations: This request needs further analysis by an agent.`
+    res.json({ success: true, analysis: fallbackAnalysis })
   } catch (error) {
-    console.error('Error generating todo:', error)
-    res.status(500).json({ error: 'Failed to generate todo' })
+    console.error('Error analyzing request:', error)
+    res.status(500).json({ error: 'Failed to analyze request' })
   }
 })
 

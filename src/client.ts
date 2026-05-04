@@ -7,7 +7,7 @@ import { Groq } from "groq-sdk"
 
 const mcp = new Client(
   {
-    name: "mcp-client",
+    name: "real-estate-agency-client",
     version: "1.0.0",
   },
   {
