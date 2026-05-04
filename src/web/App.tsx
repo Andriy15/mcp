@@ -4,7 +4,7 @@ import { ThemeProvider, createTheme, CssBaseline } from '@mui/material'
 import { Provider as ReduxProvider } from 'react-redux'
 import { store } from './redux'
 import { Layout } from './components/Layout/MainLayout'
-import { TasksPage } from './pages/Tasks'
+import { RequestsPage } from './pages/Requests'
 import { AIPage } from './pages/AI'
 
 const theme = createTheme({
@@ -69,7 +69,7 @@ export const App: React.FC = () => {
         <Router>
           <Layout>
             <Routes>
-              <Route path="/" element={<TasksPage />} />
+              <Route path="/" element={<RequestsPage />} />
               <Route path="/ai" element={<AIPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

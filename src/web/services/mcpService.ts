@@ -1,9 +1,9 @@
 /**
  * MCP Service - API handler for communicating with MCP Server
- * Integrates with Groq AI for intelligent task and request processing
+ * Integrates with Groq AI for intelligent client request processing
  */
 
-import { AIMessage, Task } from '../types'
+import { AIMessage, ClientRequest } from '../types'
 
 interface MCPServiceOptions {
   baseURL?: string
@@ -73,7 +73,7 @@ class MCPService {
    * Process a client request with AI assistant
    */
   async processClientRequest(request: string, context?: {
-    taskId?: string
+    requestId?: string
     clientId?: string
     propertyId?: string
   }): Promise<AIMessage> {
@@ -96,6 +96,7 @@ class MCPService {
         content: data.response,
         role: 'assistant',
         timestamp: new Date(),
+        relatedRequestId: context?.requestId,
       }
     } catch (error) {
       console.error('Error processing request with AI:', error)
@@ -104,11 +105,11 @@ class MCPService {
   }
 
   /**
-   * Create a task from AI suggestion
+   * Create a client request from AI suggestion
    */
-  async createTaskFromAISuggestion(suggestion: string): Promise<Partial<Task>> {
+  async createRequestFromAISuggestion(suggestion: string): Promise<Partial<ClientRequest>> {
     try {
-      const response = await fetch(`${this.baseURL}/api/ai/suggest-task`, {
+      const response = await fetch(`${this.baseURL}/api/ai/suggest-request`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -117,17 +118,21 @@ class MCPService {
       })
 
       if (!response.ok) {
-        throw new Error(`Failed to create task from AI suggestion`)
+        throw new Error(`Failed to create request from AI suggestion`)
       }
 
       const data = await response.json()
       return {
-        title: data.title || 'New Task',
+        clientName: data.clientName || 'New Client',
+        clientPhone: data.clientPhone || '',
+        clientEmail: data.clientEmail || '',
         description: data.description || suggestion,
+        requestType: data.requestType || 'purchase',
+        propertyType: data.propertyType || 'apartment',
         priority: data.priority || 'MEDIUM',
       }
     } catch (error) {
-      console.error('Error creating task from AI suggestion:', error)
+      console.error('Error creating request from AI suggestion:', error)
       throw error
     }
   }

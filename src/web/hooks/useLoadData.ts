@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useAppDispatch } from '../redux'
-import { setTasks } from '../redux/slices/tasksSlice'
-import { tasksAPI } from '../services/api'
+import { setRequests } from '../redux/slices/requestsSlice'
+import { requestsAPI } from '../services/api'
 
 export const useLoadData = () => {
   const dispatch = useAppDispatch()
@@ -9,10 +9,10 @@ export const useLoadData = () => {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const tasksData = await tasksAPI.getAllTasks()
-        dispatch(setTasks(tasksData))
+        const requestsData = await requestsAPI.getAllRequests()
+        dispatch(setRequests(requestsData))
       } catch (error) {
-        console.error('Failed to load tasks:', error)
+        console.error('Failed to load requests:', error)
       }
     }
 
@@ -20,17 +20,17 @@ export const useLoadData = () => {
   }, [dispatch])
 }
 
-export const useFetchTasks = () => {
+export const useFetchRequests = () => {
   const dispatch = useAppDispatch()
 
-  const fetchTasks = async () => {
+  const fetchRequests = async () => {
     try {
-      const tasksData = await tasksAPI.getAllTasks()
-      dispatch(setTasks(tasksData))
+      const requestsData = await requestsAPI.getAllRequests()
+      dispatch(setRequests(requestsData))
     } catch (error) {
-      console.error('Failed to fetch tasks:', error)
+      console.error('Failed to fetch requests:', error)
     }
   }
 
-  return { fetchTasks }
+  return { fetchRequests }
 }

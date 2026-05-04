@@ -1,4 +1,4 @@
-import { Task, APIResponse } from '../types'
+import { ClientRequest, Property, Client, APIResponse } from '../types'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 
@@ -52,39 +52,90 @@ export class APIClient {
   }
 }
 
-// Tasks API
-export class TasksAPI {
+// Client Requests API (обробка запитів клієнтів агенції)
+export class RequestsAPI {
   private client: APIClient
 
   constructor(client?: APIClient) {
     this.client = client || new APIClient()
   }
 
-  async getAllTasks(): Promise<Task[]> {
-    return this.client.get<Task[]>('/tasks')
+  async getAllRequests(): Promise<ClientRequest[]> {
+    return this.client.get<ClientRequest[]>('/requests')
   }
 
-  async getTask(id: string): Promise<Task> {
-    return this.client.get<Task>(`/tasks/${id}`)
+  async getRequest(id: string): Promise<ClientRequest> {
+    return this.client.get<ClientRequest>(`/requests/${id}`)
   }
 
-  async createTask(task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>): Promise<Task> {
-    return this.client.post<Task>('/tasks', task)
+  async createRequest(request: Omit<ClientRequest, 'id' | 'createdAt' | 'updatedAt'>): Promise<ClientRequest> {
+    return this.client.post<ClientRequest>('/requests', request)
   }
 
-  async updateTask(id: string, task: Partial<Task>): Promise<Task> {
-    return this.client.put<Task>(`/tasks/${id}`, task)
+  async updateRequest(id: string, request: Partial<ClientRequest>): Promise<ClientRequest> {
+    return this.client.put<ClientRequest>(`/requests/${id}`, request)
   }
 
-  async deleteTask(id: string): Promise<void> {
-    await this.client.delete(`/tasks/${id}`)
+  async deleteRequest(id: string): Promise<void> {
+    await this.client.delete(`/requests/${id}`)
+  }
+}
+
+// Properties API (портфель нерухомості агенції)
+export class PropertiesAPI {
+  private client: APIClient
+
+  constructor(client?: APIClient) {
+    this.client = client || new APIClient()
+  }
+
+  async getAllProperties(): Promise<Property[]> {
+    return this.client.get<Property[]>('/properties')
+  }
+
+  async getProperty(id: string): Promise<Property> {
+    return this.client.get<Property>(`/properties/${id}`)
+  }
+
+  async searchProperties(filters: { city?: string; priceMin?: number; priceMax?: number; type?: string }): Promise<Property[]> {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined) params.append(key, String(value))
+    })
+    return this.client.get<Property[]>(`/properties/search?${params.toString()}`)
+  }
+}
+
+// Clients API (клієнти агенції)
+export class ClientsAPI {
+  private client: APIClient
+
+  constructor(client?: APIClient) {
+    this.client = client || new APIClient()
+  }
+
+  async getAllClients(): Promise<Client[]> {
+    return this.client.get<Client[]>('/clients')
+  }
+
+  async getClient(id: string): Promise<Client> {
+    return this.client.get<Client>(`/clients/${id}`)
+  }
+
+  async createClient(client: Omit<Client, 'id' | 'requestHistory'>): Promise<Client> {
+    return this.client.post<Client>('/clients', client)
+  }
+
+  async updateClient(id: string, client: Partial<Client>): Promise<Client> {
+    return this.client.put<Client>(`/clients/${id}`, client)
   }
 }
 
 // AI Assistant API
 export interface AIRequestPayload {
   message: string
-  taskContext?: Partial<Task>
+  requestContext?: Partial<ClientRequest>
+  clientContext?: Partial<Client>
 }
 
 export interface AIResponse {
@@ -104,12 +155,21 @@ export class AIAssistantAPI {
     return this.client.post<AIResponse>('/ai/ask', payload)
   }
 
-  async generateTaskSuggestion(context: Partial<Task>): Promise<{ suggestion: string }> {
-    return this.client.post('/ai/suggest-task', { context })
+  async generateRequestSuggestion(context: Partial<ClientRequest>): Promise<{ suggestion: string }> {
+    return this.client.post('/ai/suggest-request', { context })
+  }
+
+  async matchPropertiesToRequest(requestId: string): Promise<{ matchedProperties: Property[] }> {
+    return this.client.post(`/ai/match-properties/${requestId}`, {})
   }
 }
 
 // Export singleton instances
 export const apiClient = new APIClient()
-export const tasksAPI = new TasksAPI(apiClient)
+export const requestsAPI = new RequestsAPI(apiClient)
+export const propertiesAPI = new PropertiesAPI(apiClient)
+export const clientsAPI = new ClientsAPI(apiClient)
 export const aiAssistantAPI = new AIAssistantAPI(apiClient)
+
+// Alias for backward compatibility
+export const tasksAPI = requestsAPI

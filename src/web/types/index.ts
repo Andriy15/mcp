@@ -1,54 +1,86 @@
-// Real Estate Agency - Minimal Types
+// Real Estate Agency - Client Request Management Types
 
-// Task для управління запитами агенції
-export interface Task {
+// Client запит про нерухомість
+export interface ClientRequest {
   id: string
-  title: string
+  clientId: string
+  clientName: string
+  clientPhone: string
+  clientEmail: string
+  requestType: RequestType // 'purchase', 'rent', 'sell', 'valuation'
+  propertyType: PropertyType // 'apartment', 'house', 'commercial', 'land'
   description: string
-  status: TaskStatus
+  status: RequestStatus
   priority: Priority
-  dueDate?: Date
   createdAt: Date
   updatedAt: Date
+  dueDate?: Date
+  notes?: string
 }
 
-// Client клієнт
+// Property майно в портфелі агенції
+export interface Property {
+  id: string
+  address: string
+  city: string
+  price: number
+  type: PropertyType
+  bedrooms?: number
+  area?: number
+  description?: string
+  availability: 'available' | 'sold' | 'rented'
+  images?: string[]
+}
+
+// Client клієнт агенції
 export interface Client {
   id: string
   name: string
   phone: string
   email: string
+  requestHistory: string[] // IDs of ClientRequest
+  preferences?: {
+    propertyType?: PropertyType[]
+    priceRange?: [number, number]
+    city?: string
+  }
 }
 
-// Property майно
-export interface Property {
-  id: string
-  address: string
-  price: number
-  type: string
-  description?: string
-}
-
-// AI повідомлення
+// AI повідомлення в чаті асистента
 export interface AIMessage {
   id: string
   content: string
   role: 'user' | 'assistant'
   timestamp: Date
+  relatedRequestId?: string // ID ClientRequest якщо актуально
 }
 
-export enum TaskStatus {
-  PENDING = 'pending',
+export enum RequestStatus {
+  NEW = 'new',
   IN_PROGRESS = 'in_progress',
+  WAITING_CLIENT = 'waiting_client',
   COMPLETED = 'completed',
   CANCELLED = 'cancelled'
+}
+
+export enum RequestType {
+  PURCHASE = 'purchase',
+  RENT = 'rent',
+  SELL = 'sell',
+  VALUATION = 'valuation'
+}
+
+export enum PropertyType {
+  APARTMENT = 'apartment',
+  HOUSE = 'house',
+  COMMERCIAL = 'commercial',
+  LAND = 'land'
 }
 
 export enum Priority {
   LOW = 'low',
   MEDIUM = 'medium',
-  HIGH = 'high',
-  URGENT = 'urgent'
+  HIGH = 'high'
 }
 
 export interface APIResponse<T> {

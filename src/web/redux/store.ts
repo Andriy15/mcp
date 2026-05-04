@@ -1,12 +1,12 @@
 import { configureStore } from '@reduxjs/toolkit'
 import {
-  tasksReducer,
+  requestsReducer,
   aiReducer,
 } from './slices'
 
 export const store = configureStore({
   reducer: {
-    tasks: tasksReducer,
+    requests: requestsReducer,
     ai: aiReducer,
   },
   middleware: (getDefaultMiddleware) =>

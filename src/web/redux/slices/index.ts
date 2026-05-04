@@ -1,4 +1,4 @@
-export { default as tasksReducer, setTasks, addTask, updateTask, removeTask } from './tasksSlice'
+export { default as requestsReducer, setRequests, addRequest, updateRequest, removeRequest } from './requestsSlice'
 
 export {
   default as aiReducer,

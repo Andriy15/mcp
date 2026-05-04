@@ -41,8 +41,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
 
   const menuItems = [
-    { label: 'Tasks', path: '/', icon: <TaskIcon /> },
-    { label: 'AI Assistant', path: '/ai', icon: <AIIcon /> },
+    { label: 'Запити', path: '/', icon: <TaskIcon /> },
+    { label: 'AI Асистент', path: '/ai', icon: <AIIcon /> },
   ]
 
   const handleDrawerToggle = () => {
@@ -67,7 +67,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     <Box sx={{ width: 250 }}>
       <Box sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Box sx={{ fontWeight: 'bold', fontSize: '1.3rem', color: 'primary.main' }}>
-          🏠 RealEstate
+          🏠 РЕ-Агенція
         </Box>
         {isMobile && (
           <IconButton onClick={handleDrawerToggle}>

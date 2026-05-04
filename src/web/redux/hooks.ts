@@ -4,11 +4,11 @@ import type { RootState, AppDispatch } from './store'
 export const useAppDispatch = () => useDispatch<AppDispatch>()
 export const useAppSelector: TypedUseSelectorHook<RootState> = useSelector
 
-// Tasks hooks
-export const useTasksSelector = () => useAppSelector((state) => state.tasks)
-export const useTasksList = () => useAppSelector((state) => state.tasks.items)
-export const useTasksLoading = () => useAppSelector((state) => state.tasks.loading)
-export const useTasksError = () => useAppSelector((state) => state.tasks.error)
+// Requests hooks (Client Requests)
+export const useRequestsSelector = () => useAppSelector((state) => state.requests)
+export const useRequestsList = () => useAppSelector((state) => state.requests.items)
+export const useRequestsLoading = () => useAppSelector((state) => state.requests.loading)
+export const useRequestsError = () => useAppSelector((state) => state.requests.error)
 
 // AI hooks
 export const useAISelector = () => useAppSelector((state) => state.ai)
