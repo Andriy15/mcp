@@ -8,14 +8,14 @@
  * Run this alongside the MCP server to enable frontend integration.
  */
 
-import express, { Express } from 'express'
+import express from 'express'
 import 'dotenv/config'
 import cors from 'cors'
 import { Client } from '@modelcontextprotocol/sdk/client'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { Groq } from 'groq-sdk'
 
-const app: Express = express()
+const app = express()
 app.use(express.json())
 app.use(cors())
 

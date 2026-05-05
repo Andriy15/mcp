@@ -116,9 +116,8 @@ server.resource(
     mimeType: "application/json",
   },
   async (uri) => {
-    const requests = await import("./data/requests.json", {
-      with: { type: "json" },
-    }).then((mod) => mod.default)
+    const content = await fs.readFile("./src/data/requests.json", "utf-8")
+    const requests = JSON.parse(content)
 
     return {
       contents: [
@@ -142,9 +141,8 @@ server.resource(
     mimeType: "application/json",
   },
   async (uri, { requestId }) => {
-    const requests = await import("./data/requests.json", {
-      with: { type: "json" },
-    }).then((mod) => mod.default)
+    const content = await fs.readFile("./src/data/requests.json", "utf-8")
+    const requests = JSON.parse(content)
 
     const request = requests.find((r) => r.id === requestId)
 
@@ -197,9 +195,8 @@ async function createClientRequest(params: {
   description: string
   priority?: string
 }) {
-  const requests = await import("./data/requests.json", {
-    with: { type: "json" },
-  }).then((mod) => mod.default)
+  const content = await fs.readFile("./src/data/requests.json", "utf-8")
+  const requests = JSON.parse(content)
 
   const id = `REQ-${Date.now()}`
 
@@ -259,9 +256,8 @@ async function updateRequestStatus(params: {
   status: string
   notes?: string
 }) {
-  const requests = await import("./data/requests.json", {
-    with: { type: "json" },
-  }).then((mod) => mod.default)
+  const content = await fs.readFile("./src/data/requests.json", "utf-8")
+  const requests = JSON.parse(content)
 
   const request = requests.find((r) => r.id === params.requestId)
   if (request) {
