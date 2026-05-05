@@ -9,6 +9,7 @@
  */
 
 import express, { Express } from 'express'
+import 'dotenv/config'
 import cors from 'cors'
 import { Client } from '@modelcontextprotocol/sdk/client'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
