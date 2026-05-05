@@ -61,11 +61,26 @@ export class RequestsAPI {
   }
 
   async getAllRequests(): Promise<ClientRequest[]> {
-    return this.client.get<ClientRequest[]>('/requests')
+    // Try API first, then fall back to static file
+    try {
+      return await this.client.get<ClientRequest[]>('/requests')
+    } catch (error) {
+      console.log('API not available, loading from static file')
+      const response = await fetch('/requests.json')
+      if (!response.ok) throw error
+      return response.json()
+    }
   }
 
   async getRequest(id: string): Promise<ClientRequest> {
-    return this.client.get<ClientRequest>(`/requests/${id}`)
+    try {
+      return await this.client.get<ClientRequest>(`/requests/${id}`)
+    } catch (error) {
+      const allRequests = await this.getAllRequests()
+      const request = allRequests.find(r => r.id === id)
+      if (!request) throw new Error(`Request ${id} not found`)
+      return request
+    }
   }
 
   async createRequest(request: Omit<ClientRequest, 'id' | 'createdAt' | 'updatedAt'>): Promise<ClientRequest> {
