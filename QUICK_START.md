@@ -20,27 +20,36 @@ cp .env.example .env
 
 ## Running the System
 
-### Development (3 terminals)
+### ⚠️ IMPORTANT: Start in THIS ORDER (3 terminals)
 
-**Terminal 1 - MCP Server:**
+**Terminal 1 - MCP Server (START FIRST):**
 ```bash
 npm run server:dev
-# Output: Real Estate Agency MCP Server started
 ```
+Wait for output: `Real Estate Agency MCP Server started`
 
-**Terminal 2 - HTTP Bridge:**
+**Terminal 2 - HTTP Bridge (START SECOND):**
 ```bash
 npm run bridge:dev
-# Output: 🚀 MCP HTTP Bridge Server running on http://localhost:3001
 ```
+Wait for output: `✅ Connected to MCP Server`
 
-**Terminal 3 - Web Frontend:**
+**Terminal 3 - Web Frontend (START THIRD):**
 ```bash
 npm run web:dev
-# Output: ➜  Local:   http://localhost:5173/
 ```
+Wait for output: `➜  Local:   http://localhost:5173/`
 
-Then open http://localhost:5173 in your browser.
+Then open **http://localhost:5173** in your browser.
+
+### Why This Order Matters:
+1. **Server first** - MCP server needs to be listening
+2. **Bridge second** - Bridge connects to server, then starts HTTP API
+3. **Web third** - Web app connects to bridge API
+
+If you start them in wrong order, you'll get:
+- Bridge: "❌ Failed to connect to MCP Server"
+- Web: "Failed to fetch from API"
 
 ### Production Build
 
