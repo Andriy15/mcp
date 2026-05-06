@@ -9,11 +9,10 @@ import {
   Stack,
   Grid,
 } from '@mui/material'
-import {
-  Add as AddIcon,
-} from '@mui/icons-material'
+import { Add as AddIcon } from '@mui/icons-material'
 import { useAppDispatch, useRequestsList } from '../redux'
-import { addRequest, updateRequest, removeRequest } from '../redux/slices/requestsSlice'
+import { updateRequest, removeRequest, setRequests } from '../redux/slices/requestsSlice'
+import { requestsAPI } from '../services/api'
 import { RequestForm } from '../components/Requests/RequestForm'
 import { RequestCard } from '../components/Requests/RequestCard'
 import { ClientRequest, RequestStatus, Priority, RequestType } from '../types'
@@ -28,6 +27,26 @@ export const RequestsPage: React.FC = () => {
 
   const requests = useRequestsList()
   const dispatch = useAppDispatch()
+
+  React.useEffect(() => {
+    let cancelled = false
+
+    const load = async () => {
+      try {
+        const data = await requestsAPI.getAllRequests()
+        if (!cancelled) dispatch(setRequests(data))
+      } catch (e) {
+        console.error('Failed to load requests:', e)
+      }
+    }
+
+    load()
+
+    return () => {
+      cancelled = true
+    }
+  }, [dispatch])
+
 
   const filteredRequests = requests.filter((request) => {
     const matchesStatus = filterStatus === 'all' || request.status === filterStatus
@@ -57,23 +76,33 @@ export const RequestsPage: React.FC = () => {
     setEditingRequest(null)
   }
 
-  const handleFormSubmit = (requestData: Omit<ClientRequest, 'id' | 'createdAt' | 'updatedAt'>) => {
-    if (editingRequest) {
-      dispatch(updateRequest({
-        id: editingRequest.id,
-        updates: { ...requestData, updatedAt: new Date() }
-      }))
-    } else {
-      const newRequest: ClientRequest = {
-        ...requestData,
-        id: Date.now().toString(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
+  const handleFormSubmit = async (
+    requestData: Omit<ClientRequest, 'id' | 'createdAt' | 'updatedAt'>
+  ) => {
+    try {
+      if (editingRequest) {
+        // Для цього фіксу оновлення залишаємо локальним
+        dispatch(
+          updateRequest({
+            id: editingRequest.id,
+            updates: { ...requestData, updatedAt: new Date() },
+          })
+        )
+      } else {
+        await requestsAPI.createRequest({
+          ...requestData,
+        } as any)
+
+        const data = await requestsAPI.getAllRequests()
+        dispatch(setRequests(data))
       }
-      dispatch(addRequest(newRequest))
+    } catch (e) {
+      console.error('Failed to submit request:', e)
+    } finally {
+      handleFormClose()
     }
-    handleFormClose()
   }
+
 
   const handleStatusChange = (id: string, newStatus: RequestStatus) => {
     dispatch(updateRequest({
