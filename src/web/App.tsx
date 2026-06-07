@@ -1,8 +1,7 @@
-import React from 'react'
+import type { FC } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { ThemeProvider, createTheme, CssBaseline } from '@mui/material'
-import { Provider as ReduxProvider } from 'react-redux'
-import { store } from './redux'
+
 import { Layout } from './components/Layout/MainLayout'
 import { RequestsPage } from './pages/Requests'
 import { AIPage } from './pages/AI'
@@ -61,21 +60,19 @@ const theme = createTheme({
   },
 })
 
-export const App: React.FC = () => {
+export const App: FC = () => {
   return (
-    <ReduxProvider store={store}>
-      <ThemeProvider theme={theme}>
-        <CssBaseline />
-        <Router>
-          <Layout>
-            <Routes>
-              <Route path="/" element={<RequestsPage />} />
-              <Route path="/ai" element={<AIPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Layout>
-        </Router>
-      </ThemeProvider>
-    </ReduxProvider>
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <Router>
+        <Layout>
+          <Routes>
+            <Route path="/" element={<RequestsPage />} />
+            <Route path="/ai" element={<AIPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Layout>
+      </Router>
+    </ThemeProvider>
   )
 }

@@ -1,4 +1,5 @@
-import React from 'react'
+import type { FC } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Box,
   Button,
@@ -8,58 +9,70 @@ import {
   Paper,
   Stack,
   Grid,
+  Alert,
 } from '@mui/material'
 import { Add as AddIcon } from '@mui/icons-material'
-import { useAppDispatch, useRequestsList } from '../redux'
-import { updateRequest, removeRequest, setRequests } from '../redux/slices/requestsSlice'
 import { requestsAPI } from '../services/api'
 import { RequestForm } from '../components/Requests/RequestForm'
 import { RequestCard } from '../components/Requests/RequestCard'
-import { ClientRequest, RequestStatus, Priority, RequestType } from '../types'
+import {
+  ClientRequest,
+  Priority,
+  PriorityConfig,
+  RequestFormValues,
+  RequestStatus,
+  RequestType,
+  RequestTypeConfig,
+  StatusConfig,
+} from '../types'
 
-export const RequestsPage: React.FC = () => {
-  const [openForm, setOpenForm] = React.useState(false)
-  const [editingRequest, setEditingRequest] = React.useState<ClientRequest | null>(null)
-  const [filterStatus, setFilterStatus] = React.useState<RequestStatus | 'all'>('all')
-  const [filterPriority, setFilterPriority] = React.useState<Priority | 'all'>('all')
-  const [filterType, setFilterType] = React.useState<RequestType | 'all'>('all')
-  const [searchTerm, setSearchTerm] = React.useState('')
 
-  const requests = useRequestsList()
-  const dispatch = useAppDispatch()
+export const RequestsPage: FC = () => {
+  const [openForm, setOpenForm] = useState(false)
+  const [editingRequest, setEditingRequest] = useState<ClientRequest | null>(null)
+  const [filterStatus, setFilterStatus] = useState<RequestStatus | 'all'>('all')
+  const [filterPriority, setFilterPriority] = useState<Priority | 'all'>('all')
+  const [filterType, setFilterType] = useState<RequestType | 'all'>('all')
+  const [searchTerm, setSearchTerm] = useState('')
 
-  React.useEffect(() => {
-    let cancelled = false
+  const [requests, setRequests] = useState<ClientRequest[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-    const load = async () => {
-      try {
-        const data = await requestsAPI.getAllRequests()
-        if (!cancelled) dispatch(setRequests(data))
-      } catch (e) {
-        console.error('Failed to load requests:', e)
-      }
+  const reload = useCallback(async () => {
+    setLoading(true)
+    try {
+      const data = await requestsAPI.getAll()
+      setRequests(data)
+      setError(null)
+    } catch (e) {
+      console.error('Failed to load requests:', e)
+      setError(e instanceof Error ? e.message : 'Failed to load requests')
+    } finally {
+      setLoading(false)
     }
+  }, [])
 
-    load()
+  useEffect(() => {
+    reload()
+  }, [reload])
 
-    return () => {
-      cancelled = true
-    }
-  }, [dispatch])
+  const filteredRequests = useMemo(() => {
+    const normalizedSearch = searchTerm.toLowerCase()
 
+    return requests.filter((request) => {
+      const matchesStatus = filterStatus === 'all' || request.status === filterStatus
+      const matchesPriority = filterPriority === 'all' || request.priority === filterPriority
+      const matchesType = filterType === 'all' || request.requestType === filterType
+      const matchesSearch =
+        request.clientName.toLowerCase().includes(normalizedSearch) ||
+        request.description.toLowerCase().includes(normalizedSearch) ||
+        request.clientPhone.includes(searchTerm) ||
+        request.clientEmail.toLowerCase().includes(normalizedSearch)
 
-  const filteredRequests = requests.filter((request) => {
-    const matchesStatus = filterStatus === 'all' || request.status === filterStatus
-    const matchesPriority = filterPriority === 'all' || request.priority === filterPriority
-    const matchesType = filterType === 'all' || request.requestType === filterType
-    const matchesSearch =
-      request.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.clientPhone.includes(searchTerm) ||
-      request.clientEmail.toLowerCase().includes(searchTerm.toLowerCase())
-
-    return matchesStatus && matchesPriority && matchesType && matchesSearch
-  })
+      return matchesStatus && matchesPriority && matchesType && matchesSearch
+    })
+  }, [filterPriority, filterStatus, filterType, requests, searchTerm])
 
   const handleAddRequest = () => {
     setEditingRequest(null)
@@ -76,40 +89,38 @@ export const RequestsPage: React.FC = () => {
     setEditingRequest(null)
   }
 
-  const handleFormSubmit = async (
-    requestData: Omit<ClientRequest, 'id' | 'createdAt' | 'updatedAt'>
-  ) => {
+  const handleFormSubmit = async (requestData: RequestFormValues) => {
     try {
       if (editingRequest) {
-        // Для цього фіксу оновлення залишаємо локальним
-        dispatch(
-          updateRequest({
-            id: editingRequest.id,
-            updates: { ...requestData, updatedAt: new Date() },
-          })
-        )
+        await requestsAPI.update(editingRequest.id, requestData)
       } else {
-        await requestsAPI.createRequest({
+        await requestsAPI.create({
           ...requestData,
-        } as any)
-
-        const data = await requestsAPI.getAllRequests()
-        dispatch(setRequests(data))
+        })
+        setFilterStatus('all')
+        setFilterPriority('all')
+        setFilterType('all')
+        setSearchTerm('')
       }
+
+      await reload()
+      handleFormClose()
     } catch (e) {
       console.error('Failed to submit request:', e)
-    } finally {
-      handleFormClose()
+      const message = e instanceof Error ? e.message : 'Failed to submit request'
+      setError(message)
+      throw new Error(message)
+    }
+  }
+  const handleStatusChange = async (id: string, newStatus: RequestStatus) => {
+    try {
+      await requestsAPI.update(id, { status: newStatus })
+      await reload()
+    } catch (e) {
+      console.error('Failed to update request status:', e)
     }
   }
 
-
-  const handleStatusChange = (id: string, newStatus: RequestStatus) => {
-    dispatch(updateRequest({
-      id,
-      updates: { status: newStatus, updatedAt: new Date() }
-    }))
-  }
 
   return (
     <Box sx={{ p: 3 }}>
@@ -131,6 +142,12 @@ export const RequestsPage: React.FC = () => {
           Новий запит
         </Button>
       </Box>
+
+      {error && (
+        <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 3 }}>
+          {error}
+        </Alert>
+      )}
 
       {/* Stats */}
       <Grid container spacing={2} sx={{ mb: 4 }}>
@@ -180,11 +197,11 @@ export const RequestsPage: React.FC = () => {
             sx={{ minWidth: 150 }}
           >
             <MenuItem value="all">Всі статуси</MenuItem>
-            <MenuItem value={RequestStatus.NEW}>Новий</MenuItem>
-            <MenuItem value={RequestStatus.IN_PROGRESS}>В процесі</MenuItem>
-            <MenuItem value={RequestStatus.WAITING_CLIENT}>Очікування</MenuItem>
-            <MenuItem value={RequestStatus.COMPLETED}>Завершений</MenuItem>
-            <MenuItem value={RequestStatus.CANCELLED}>Скасований</MenuItem>
+            {Object.values(RequestStatus).map((status) => (
+              <MenuItem key={status} value={status}>
+                {StatusConfig[status].label}
+              </MenuItem>
+            ))}
           </TextField>
           <TextField
             select
@@ -195,10 +212,11 @@ export const RequestsPage: React.FC = () => {
             sx={{ minWidth: 130 }}
           >
             <MenuItem value="all">Всі типи</MenuItem>
-            <MenuItem value={RequestType.PURCHASE}>Покупка</MenuItem>
-            <MenuItem value={RequestType.RENT}>Оренда</MenuItem>
-            <MenuItem value={RequestType.SELL}>Продаж</MenuItem>
-            <MenuItem value={RequestType.VALUATION}>Оцінка</MenuItem>
+            {Object.values(RequestType).map((type) => (
+              <MenuItem key={type} value={type}>
+                {RequestTypeConfig[type].label}
+              </MenuItem>
+            ))}
           </TextField>
           <TextField
             select
@@ -209,15 +227,21 @@ export const RequestsPage: React.FC = () => {
             sx={{ minWidth: 130 }}
           >
             <MenuItem value="all">Всі пріоритети</MenuItem>
-            <MenuItem value={Priority.LOW}>Низький</MenuItem>
-            <MenuItem value={Priority.MEDIUM}>Середній</MenuItem>
-            <MenuItem value={Priority.HIGH}>Високий</MenuItem>
+            {Object.values(Priority).map((priority) => (
+              <MenuItem key={priority} value={priority}>
+                {PriorityConfig[priority].label}
+              </MenuItem>
+            ))}
           </TextField>
         </Stack>
       </Paper>
 
       {/* Requests List */}
-      {filteredRequests.length === 0 ? (
+      {loading ? (
+        <Paper sx={{ p: 4, textAlign: 'center' }}>
+          <Typography color="text.secondary">Завантаження запитів...</Typography>
+        </Paper>
+      ) : filteredRequests.length === 0 ? (
         <Paper sx={{ p: 4, textAlign: 'center' }}>
           <Typography color="text.secondary">
             {searchTerm || filterStatus !== 'all' || filterPriority !== 'all' || filterType !== 'all'
@@ -232,7 +256,15 @@ export const RequestsPage: React.FC = () => {
               key={request.id}
               request={request}
               onEdit={handleEditRequest}
-              onDelete={(id) => dispatch(removeRequest(id))}
+              onDelete={async (id) => {
+                try {
+                  await requestsAPI.delete(id)
+                  await reload()
+                } catch (e) {
+                  console.error('Failed to delete request:', e)
+                  setError(e instanceof Error ? e.message : 'Failed to delete request')
+                }
+              }}
               onStatusChange={handleStatusChange}
             />
           ))}

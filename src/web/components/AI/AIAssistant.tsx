@@ -1,268 +1,340 @@
-import React from 'react'
+import type { FC } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
-  Paper,
-  TextField,
-  Button,
+  Alert,
   Box,
-  Typography,
-  Chip,
-  CircularProgress,
+  Button,
   Card,
   CardContent,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Stack,
-  Alert,
+  TextField,
+  Typography,
+  Chip,
 } from '@mui/material'
 import {
-  Send as SendIcon,
-  SmartToy as AIIcon,
-  Clear as ClearIcon,
   CheckCircle as ConnectedIcon,
   Error as DisconnectedIcon,
+  Send as SendIcon,
 } from '@mui/icons-material'
-import { useAppDispatch, useAIMessages, useAILoading, useAIError, useAIConnected } from '../../redux'
+import { AIMessage } from '../../types'
 import {
-  addMessage,
-  clearMessages,
-  clearError,
-  processClientRequest,
-  checkMCPConnection,
-} from '../../redux/slices/aiAssistantSlice'
+  AICommand,
+  createRequestFromClientMessage,
+  getAiCommands,
+  isMcpConnected,
+  runAiCommand,
+} from '../../services/mcpService'
 
-interface AIAssistantProps {
-  onAskAI?: (message: string) => Promise<string>
-  context?: {
-    taskId?: string
-    clientId?: string
-    propertyId?: string
-  }
-}
+export const AIAssistant: FC = () => {
+  const [commands, setCommands] = useState<AICommand[]>([])
+  const [messages, setMessages] = useState<AIMessage[]>([])
+  const [activeCommandId, setActiveCommandId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [isConnected, setIsConnected] = useState(false)
+  const [showCreateDialog, setShowCreateDialog] = useState(false)
+  const [isCreating, setIsCreating] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
+  const [formData, setFormData] = useState({
+    clientName: '',
+    clientPhone: '',
+    clientEmail: '',
+    description: '',
+  })
+  const messagesEndRef = useRef<HTMLDivElement>(null)
 
-export const AIAssistant: React.FC<AIAssistantProps> = ({ onAskAI, context }) => {
-  const [input, setInput] = React.useState('')
-  const messages = useAIMessages()
-  const isLoading = useAILoading()
-  const error = useAIError()
-  const isConnected = useAIConnected()
-  const dispatch = useAppDispatch()
-  const messagesEndRef = React.useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let cancelled = false
 
-  // Check MCP connection on mount
-  React.useEffect(() => {
-    dispatch(checkMCPConnection() as any)
-  }, [dispatch])
+    const loadCommands = async () => {
+      const connected = await isMcpConnected()
+      if (cancelled) return
 
-  // Auto-scroll to latest message
-  React.useEffect(() => {
+      setIsConnected(connected)
+      if (connected) {
+        setCommands(await getAiCommands())
+      }
+    }
+
+    loadCommands()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  const handleSendMessage = async () => {
-    if (!input.trim()) return
-
-    // Add user message
-    dispatch(addMessage({ role: 'user', content: input }))
-    const userMessage = input
-    setInput('')
+  const runCommand = async (command: AICommand) => {
+    setError(null)
+    setActiveCommandId(command.id)
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `command-${command.id}-${Date.now()}`,
+        role: 'user',
+        content: command.label,
+        timestamp: new Date(),
+      },
+    ])
 
     try {
-      // Try to use MCP service first
-      if (isConnected && !onAskAI) {
-        await dispatch(
-          processClientRequest({
-            request: userMessage,
-            context,
-          }) as any
-        )
-      } else if (onAskAI) {
-        // Fallback to provided callback
-        const response = await onAskAI(userMessage)
-        dispatch(addMessage({ role: 'assistant', content: response }))
-      } else {
-        dispatch(
-          addMessage({
-            role: 'assistant',
-            content: 'MCP Service unavailable. Please check the connection and try again.',
-          })
-        )
-      }
-    } catch (error) {
-      dispatch(
-        addMessage({
-          role: 'assistant',
-          content: `Error processing your request: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        })
-      )
+      const response = await runAiCommand(command.id)
+      setMessages((prev) => [...prev, response])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося виконати команду')
+    } finally {
+      setActiveCommandId(null)
     }
   }
 
-  const handleKeyPress = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      handleSendMessage()
+  const createClientFromMessage = async () => {
+    const clientName = formData.clientName.trim()
+    const clientPhone = formData.clientPhone.trim()
+    const clientEmail = formData.clientEmail.trim()
+    const description = formData.description.trim()
+
+    if (!clientName || !clientPhone || !clientEmail || !description) {
+      setCreateError('Заповніть всі поля')
+      return
+    }
+
+    setIsCreating(true)
+    setCreateError(null)
+
+    try {
+      const message = [
+        `Клієнт: ${clientName}`,
+        `Телефон: ${clientPhone}`,
+        `Email: ${clientEmail}`,
+        description,
+      ].join(', ')
+
+      const response = await createRequestFromClientMessage(message)
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `create-command-${Date.now()}`,
+          role: 'user',
+          content: `Створити запит: ${clientName}`,
+          timestamp: new Date(),
+        },
+        response,
+      ])
+
+      setFormData({ clientName: '', clientPhone: '', clientEmail: '', description: '' })
+      setShowCreateDialog(false)
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : 'Не вдалося створити клієнта')
+    } finally {
+      setIsCreating(false)
     }
   }
 
   return (
-    <Paper sx={{ p: 3, height: '700px', display: 'flex', flexDirection: 'column' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-        <AIIcon sx={{ mr: 1, fontSize: '1.5rem', color: 'primary.main' }} />
-        <Typography variant="h6">AI Assistant for Real Estate</Typography>
-        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>
-          {isConnected ? (
-            <>
-              <ConnectedIcon sx={{ color: 'success.main', fontSize: '1.2rem' }} />
-              <Typography variant="caption" color="success.main">
-                Connected to MCP
-              </Typography>
-            </>
-          ) : (
-            <>
-              <DisconnectedIcon sx={{ color: 'error.main', fontSize: '1.2rem' }} />
-              <Typography variant="caption" color="error.main">
-                MCP Offline
-              </Typography>
-            </>
-          )}
-          <Button
-            size="small"
-            startIcon={<ClearIcon />}
-            onClick={() => dispatch(clearMessages())}
-            variant="outlined"
-          >
-            Clear
-          </Button>
-        </Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, height: '100%' }}>
+      {/* Status & Connection */}
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Typography variant="body2" color="text.secondary">
+          Статус системи
+        </Typography>
+        <Chip
+          icon={isConnected ? <ConnectedIcon /> : <DisconnectedIcon />}
+          label={isConnected ? 'Підключено' : 'Не підключено'}
+          color={isConnected ? 'success' : 'error'}
+          size="small"
+        />
       </Box>
 
-      {/* Error Alert */}
       {error && (
-        <Alert
-          severity="error"
-          onClose={() => dispatch(clearError())}
-          sx={{ mb: 2 }}
-        >
+        <Alert severity="error" onClose={() => setError(null)}>
           {error}
         </Alert>
       )}
 
-      {/* Messages */}
-      <Stack
-        sx={{
-          flex: 1,
-          overflowY: 'auto',
-          mb: 2,
-          p: 1,
-          backgroundColor: '#f5f5f5',
-          borderRadius: 1,
-          gap: 1,
-        }}
-      >
-        {messages.length === 0 ? (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              height: '100%',
-              color: 'text.secondary',
-            }}
-          >
-            <Typography>
-              Ask me anything about your real estate tasks and projects! 🏠
-            </Typography>
-          </Box>
-        ) : (
-          messages.map((msg) => (
-            <Card
-              key={msg.id}
-              sx={{
-                mb: 1,
-                backgroundColor: msg.role === 'user' ? 'primary.light' : '#fff',
-                marginLeft: msg.role === 'user' ? '20%' : 0,
-                marginRight: msg.role === 'assistant' ? '20%' : 0,
-              }}
-            >
-              <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    mb: 0.5,
-                  }}
-                >
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontWeight: 'bold',
-                      color: msg.role === 'user' ? 'primary.dark' : 'text.secondary',
-                    }}
-                  >
-                    {msg.role === 'user' ? 'You' : 'AI Assistant'}
-                  </Typography>
-                </Box>
-                <Typography variant="body2">{msg.content}</Typography>
-                <Typography variant="caption" sx={{ color: 'text.disabled', mt: 0.5, display: 'block' }}>
-                  {msg.timestamp?.toLocaleTimeString()}
-                </Typography>
-              </CardContent>
-            </Card>
-          ))
-        )}
-        {isLoading && (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-            <CircularProgress size={24} />
-          </Box>
-        )}
-        <div ref={messagesEndRef} />
-      </Stack>
-
-      {/* Input */}
-      <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
-        <TextField
-          fullWidth
-          multiline
-          maxRows={3}
-          placeholder="Ask me about tasks, clients, properties, or any real estate operations..."
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyPress={handleKeyPress}
-          disabled={isLoading}
-          size="small"
-        />
-        <Button
-          variant="contained"
-          onClick={handleSendMessage}
-          disabled={isLoading || !input.trim()}
-          endIcon={<SendIcon />}
-          sx={{ minWidth: '100px' }}
-        >
-          Send
-        </Button>
-      </Box>
-
-      {/* Suggestions */}
+      {/* Commands */}
       <Box>
-        <Typography variant="caption" color="text.secondary">
-          Quick suggestions:
+        <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 600, color: 'text.secondary' }}>
+          Команди
         </Typography>
-        <Box sx={{ display: 'flex', gap: 1, mt: 0.5, flexWrap: 'wrap' }}>
-          {[
-            'Create a task for property viewing',
-            'Suggest follow-up steps',
-            'Generate client report',
-            'Analyze market trends',
-          ].map((suggestion) => (
-            <Chip
-              key={suggestion}
-              label={suggestion}
-              size="small"
-              onClick={() => setInput(suggestion)}
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gap: 2,
+          }}
+        >
+          <Button
+            variant="contained"
+            color="success"
+            onClick={() => setShowCreateDialog(true)}
+            disabled={!isConnected}
+            sx={{ justifyContent: 'flex-start', py: 1.5, textAlign: 'left', height: '100%' }}
+          >
+            Створити запит
+          </Button>
+          {commands.map((command) => (
+            <Button
+              key={command.id}
               variant="outlined"
-            />
+              onClick={() => runCommand(command)}
+              disabled={!isConnected || activeCommandId !== null}
+              sx={{ justifyContent: 'flex-start', py: 1.5, textAlign: 'left', height: '100%' }}
+            >
+              <Box>
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                  {command.label}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {command.description}
+                </Typography>
+              </Box>
+            </Button>
           ))}
         </Box>
       </Box>
-    </Paper>
+
+      {/* Messages */}
+      <Box>
+        <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 600, color: 'text.secondary' }}>
+          Результати
+        </Typography>
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 350,
+            maxHeight: 500,
+            bgcolor: '#fafafa',
+            borderRadius: 1,
+            border: '1px solid',
+            borderColor: 'divider',
+            p: 2,
+            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+          }}
+        >
+          {messages.length === 0 ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+              <Typography color="text.secondary">Вибери команду, щоб розпочати</Typography>
+            </Box>
+          ) : (
+            <>
+              {messages.map((message) => (
+                <Box
+                  key={message.id}
+                  sx={{
+                    display: 'flex',
+                    justifyContent: message.role === 'user' ? 'flex-end' : 'flex-start',
+                  }}
+                >
+                  <Card
+                    sx={{
+                      maxWidth: '80%',
+                      bgcolor: message.role === 'user' ? 'primary.main' : 'white',
+                      color: message.role === 'user' ? 'white' : 'text.primary',
+                    }}
+                  >
+                    <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          display: 'block',
+                          mb: 0.5,
+                          opacity: 0.7,
+                          fontWeight: 600,
+                        }}
+                      >
+                        {message.role === 'user' ? 'Твоя команда' : 'Відповідь'}
+                      </Typography>
+                      <Typography variant="body2" sx={{ whiteSpace: 'pre-line', lineHeight: 1.5 }}>
+                        {message.content}
+                      </Typography>
+                    </CardContent>
+                  </Card>
+                </Box>
+              ))}
+              {activeCommandId && (
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
+                  <CircularProgress size={24} />
+                </Box>
+              )}
+              <div ref={messagesEndRef} />
+            </>
+          )}
+        </Box>
+      </Box>
+
+      {/* Create Dialog */}
+      <Dialog open={showCreateDialog} onClose={() => setShowCreateDialog(false)} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ fontWeight: 600 }}>Створити запит</DialogTitle>
+        <DialogContent sx={{ pt: 3 }}>
+          {createError && (
+            <Alert severity="error" onClose={() => setCreateError(null)} sx={{ mb: 2 }}>
+              {createError}
+            </Alert>
+          )}
+          <Stack spacing={2.5}>
+            <TextField
+              fullWidth
+              label="Ім'я"
+              placeholder="Іван Петренко"
+              value={formData.clientName}
+              onChange={(e) => setFormData({ ...formData, clientName: e.target.value })}
+              disabled={isCreating}
+            />
+            <TextField
+              fullWidth
+              label="Телефон"
+              placeholder="+380961234567"
+              value={formData.clientPhone}
+              onChange={(e) => setFormData({ ...formData, clientPhone: e.target.value })}
+              disabled={isCreating}
+            />
+            <TextField
+              fullWidth
+              label="Email"
+              placeholder="ivan@example.com"
+              type="email"
+              value={formData.clientEmail}
+              onChange={(e) => setFormData({ ...formData, clientEmail: e.target.value })}
+              disabled={isCreating}
+            />
+            <TextField
+              fullWidth
+              label="Опис"
+              placeholder="Шукаю квартиру терміново"
+              multiline
+              rows={4}
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              disabled={isCreating}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ p: 2, gap: 1 }}>
+          <Button onClick={() => setShowCreateDialog(false)} disabled={isCreating}>
+            Скасувати
+          </Button>
+          <Button
+            onClick={createClientFromMessage}
+            variant="contained"
+            color="success"
+            disabled={isCreating}
+            endIcon={isCreating ? <CircularProgress size={20} /> : <SendIcon />}
+          >
+            {isCreating ? '...' : 'Створити'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
   )
 }

@@ -1,4 +1,5 @@
-import React from 'react'
+import type { FC, MouseEvent } from 'react'
+import { useState } from 'react'
 import {
   Card,
   CardContent,
@@ -17,7 +18,14 @@ import {
   MoreVert as MoreVertIcon,
   CheckCircle as CheckCircleIcon,
 } from '@mui/icons-material'
-import { ClientRequest, Priority, RequestStatus, RequestType, PropertyType } from '../../types'
+import {
+  ClientRequest,
+  PriorityConfig,
+  RequestStatus,
+  RequestTypeConfig,
+  PropertyTypeConfig,
+  StatusConfig,
+} from '../../types'
 
 interface RequestCardProps {
   request: ClientRequest
@@ -26,55 +34,15 @@ interface RequestCardProps {
   onStatusChange: (id: string, status: RequestStatus) => void
 }
 
-const getPriorityColor = (priority: Priority) => {
-  const colors: Record<Priority, 'error' | 'warning' | 'info' | 'success'> = {
-    [Priority.HIGH]: 'error',
-    [Priority.MEDIUM]: 'warning',
-    [Priority.LOW]: 'success',
-  }
-  return colors[priority]
-}
-
-const getStatusColor = (status: RequestStatus) => {
-  const colors: Record<RequestStatus, 'success' | 'warning' | 'default' | 'error'> = {
-    [RequestStatus.COMPLETED]: 'success',
-    [RequestStatus.IN_PROGRESS]: 'warning',
-    [RequestStatus.NEW]: 'default',
-    [RequestStatus.WAITING_CLIENT]: 'warning',
-    [RequestStatus.CANCELLED]: 'error',
-  }
-  return colors[status]
-}
-
-const getRequestTypeLabel = (type: RequestType) => {
-  const labels: Record<RequestType, string> = {
-    [RequestType.PURCHASE]: '🏠 Покупка',
-    [RequestType.RENT]: '📅 Оренда',
-    [RequestType.SELL]: '💰 Продаж',
-    [RequestType.VALUATION]: '📊 Оцінка',
-  }
-  return labels[type]
-}
-
-const getPropertyTypeLabel = (type: PropertyType) => {
-  const labels: Record<PropertyType, string> = {
-    [PropertyType.APARTMENT]: 'Квартира',
-    [PropertyType.HOUSE]: 'Дом',
-    [PropertyType.COMMERCIAL]: 'Комерція',
-    [PropertyType.LAND]: 'Земля',
-  }
-  return labels[type]
-}
-
-export const RequestCard: React.FC<RequestCardProps> = ({
+export const RequestCard: FC<RequestCardProps> = ({
   request,
   onEdit,
   onDelete,
   onStatusChange,
 }) => {
-  const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null)
+  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
 
-  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
+  const handleMenuOpen = (event: MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget)
   }
 
@@ -123,27 +91,27 @@ export const RequestCard: React.FC<RequestCardProps> = ({
 
         <Box sx={{ display: 'flex', gap: 1, mt: 2, flexWrap: 'wrap' }}>
           <Chip
-            label={getRequestTypeLabel(request.requestType)}
+            label={RequestTypeConfig[request.requestType].label}
             size="small"
             color="primary"
             variant="outlined"
           />
           <Chip
-            label={getPropertyTypeLabel(request.propertyType)}
+            label={PropertyTypeConfig[request.propertyType].label}
             size="small"
-            color={getPriorityColor(request.priority)}
+            color="info"
             variant="outlined"
           />
           <Chip
-            label={request.status}
+            label={StatusConfig[request.status].label}
             size="small"
-            color={getStatusColor(request.status)}
+            color={StatusConfig[request.status].color}
             variant="filled"
           />
           <Chip
-            label={request.priority}
+            label={PriorityConfig[request.priority].label}
             size="small"
-            color={getPriorityColor(request.priority)}
+            color={PriorityConfig[request.priority].color}
             variant="outlined"
           />
         </Box>
