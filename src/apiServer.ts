@@ -28,7 +28,6 @@ async function initializeMCP() {
 
   const transport = new StdioClientTransport({
     command: 'npx',
-    // Run TS directly; tsx is already a dependency
     args: ['tsx', 'src/server.ts'],
     stderr: 'ignore',
   })
