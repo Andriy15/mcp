@@ -22,13 +22,7 @@ import {
   Send as SendIcon,
 } from '@mui/icons-material'
 import { AIMessage } from '../../types'
-import {
-  AICommand,
-  createRequestFromClientMessage,
-  getAiCommands,
-  isMcpConnected,
-  runAiCommand,
-} from '../../services/mcpService'
+import { AICommand, mcpService } from '../../services/mcpService'
 
 export const AIAssistant: FC = () => {
   const [commands, setCommands] = useState<AICommand[]>([])
@@ -51,12 +45,12 @@ export const AIAssistant: FC = () => {
     let cancelled = false
 
     const loadCommands = async () => {
-      const connected = await isMcpConnected()
+      const connected = await mcpService.healthCheck()
       if (cancelled) return
 
       setIsConnected(connected)
       if (connected) {
-        setCommands(await getAiCommands())
+        setCommands(await mcpService.getCommands())
       }
     }
 
@@ -85,7 +79,7 @@ export const AIAssistant: FC = () => {
     ])
 
     try {
-      const response = await runAiCommand(command.id)
+      const response = await mcpService.runCommand(command.id)
       setMessages((prev) => [...prev, response])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося виконати команду')
@@ -95,12 +89,7 @@ export const AIAssistant: FC = () => {
   }
 
   const createClientFromMessage = async () => {
-    const clientName = formData.clientName.trim()
-    const clientPhone = formData.clientPhone.trim()
-    const clientEmail = formData.clientEmail.trim()
-    const description = formData.description.trim()
-
-    if (!clientName || !clientPhone || !clientEmail || !description) {
+    if (!formData.clientName || !formData.clientPhone || !formData.clientEmail || !formData.description) {
       setCreateError('Заповніть всі поля')
       return
     }
@@ -110,20 +99,20 @@ export const AIAssistant: FC = () => {
 
     try {
       const message = [
-        `Клієнт: ${clientName}`,
-        `Телефон: ${clientPhone}`,
-        `Email: ${clientEmail}`,
-        description,
+        `Клієнт: ${formData.clientName}`,
+        `Телефон: ${formData.clientPhone}`,
+        `Email: ${formData.clientEmail}`,
+        formData.description,
       ].join(', ')
 
-      const response = await createRequestFromClientMessage(message)
+      const response = await mcpService.createRequestFromClientMessage(message)
 
       setMessages((prev) => [
         ...prev,
         {
           id: `create-command-${Date.now()}`,
           role: 'user',
-          content: `Створити запит: ${clientName}`,
+          content: `Створити запит: ${formData.clientName}`,
           timestamp: new Date(),
         },
         response,
@@ -178,7 +167,7 @@ export const AIAssistant: FC = () => {
             disabled={!isConnected}
             sx={{ justifyContent: 'flex-start', py: 1.5, textAlign: 'left', height: '100%' }}
           >
-            Створити запит
+            Створити клієнта
           </Button>
           {commands.map((command) => (
             <Button
@@ -275,7 +264,7 @@ export const AIAssistant: FC = () => {
 
       {/* Create Dialog */}
       <Dialog open={showCreateDialog} onClose={() => setShowCreateDialog(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 600 }}>Створити запит</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 600 }}>Створити клієнта</DialogTitle>
         <DialogContent sx={{ pt: 3 }}>
           {createError && (
             <Alert severity="error" onClose={() => setCreateError(null)} sx={{ mb: 2 }}>
